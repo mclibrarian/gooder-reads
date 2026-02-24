@@ -1,8 +1,8 @@
 import { ScrollView, Text, StyleSheet, View, Image, TextInput, TouchableOpacity } from "react-native";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Stack } from "expo-router";
-// import { doc, updateDoc } from "firebase/firestore";
-// import { db } from "../firebaseConfig";
+import { doc, updateDoc, collection, onSnapshot } from "firebase/firestore";
+import { db } from "../firebaseConfig";
 
 const BOOKS = [
   { id: '1', title: 'Ella Enchanted', cover: require('../assets/images/covers/ella-enchanted.jpg'), rating: 0, review: '' },
@@ -21,6 +21,26 @@ export default function Index() {
     return rating > 0 ? "⭐".repeat(rating) : "No rating yet";
   };
 
+  useEffect(() => {
+    const manyBooks = collection(db, 'books');
+
+    const listen = onSnapshot(manyBooks, (snapshot) => {
+      const cloudInfo = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+
+      const smushBooks = BOOKS.map(localBook => {
+        const match = cloudInfo.find(ci => ci.id === localBook.id);
+        return match ? { ...localBook, ...match } : localBook;
+      });
+
+      setBookshelf(smushBooks);
+    });
+
+    return () => listen();
+  }, []);
+
   async function handleAddReview() {
     if (!selectedID) {
       alert("Please select a book to review first!");
@@ -28,8 +48,12 @@ export default function Index() {
     }
 
     if (Number(rating) == 10) {
-      const updated = bookshelf.map(b => b.id === selectedID ? { ...b, rating: Number(rating), review: review } : b);
-      setBookshelf(updated);
+      const bookRef = doc(db, "books", selectedID);
+      await updateDoc(bookRef, {
+        rating: Number(rating),
+        review: review
+      })
+
       setRating('');
       setReview('');
     }
@@ -42,17 +66,16 @@ export default function Index() {
       return;
     }
     else {
-      // const bookRef = doc(db, "books", selectedID);
-      // await updateDoc(bookRef, {
-      //   rating: Number(rating),
-      //   review: review
-      // })
-      const updated = bookshelf.map(b => b.id === selectedID ? { ...b, rating: Number(rating), review: review } : b);
-      setBookshelf(updated);
+      const bookRef = doc(db, "books", selectedID);
+      await updateDoc(bookRef, {
+        rating: Number(rating),
+        review: review
+      })
+      // const updated = bookshelf.map(b => b.id === selectedID ? { ...b, rating: Number(rating), review: review } : b);
+      // setBookshelf(updated);
 
       setRating('');
       setReview('');
-      alert("Review saved!");
     }
   }
 
